@@ -47,6 +47,22 @@ class Connect(unittest.TestCase):
         app.latest = {"model": {"id": "different-model", "vision": True}}
         self.assertEqual(modalities("selected-model"), ["text"])
 
+    def test_the_context_comes_from_the_launch_or_the_current_models_sample(self):
+        info = {k: v for k, v in INFO.items() if k != "context"}             # `strata monitor` passes no context
+        app = LaunchMonitor(Source(metrics("idle")), None, info={**info, "model": ""})
+
+        def context(model):
+            config = json.loads(app._rendered()["files"][0]["text"])
+            return config["providers"]["strata"]["models"][model]["limit"]["context"]
+
+        self.assertEqual(context("strata"), 32768)
+        app.latest = {"model": {"id": "served-model", "context": 131072}}
+        self.assertEqual(context("served-model"), 131072)
+        app.info["context"] = 65536
+        self.assertEqual(context("served-model"), 65536)                     # the launch's own value comes first
+        app.info.update(model="selected-model", context=None)
+        self.assertEqual(context("selected-model"), 32768)                   # the sample is another model's
+
     def test_overview_first_and_connect_on_7(self):
         async def case(app, pilot):
             t = text_of(app)

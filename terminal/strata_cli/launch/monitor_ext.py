@@ -245,8 +245,10 @@ class LaunchMonitor(MonitorApp):
         key = self.info.get("key") or ""
         model = self._connect_model()
         latest_model = (self.latest or {}).get("model") or {}
-        vision = latest_model.get("id") == model and latest_model.get("vision") is True
-        return harness.render(h, harness.target(self.info["url"], key, model, self.info.get("context"), vision=vision))
+        same_model = latest_model.get("id") == model
+        vision = same_model and latest_model.get("vision") is True
+        context = self.info.get("context") or (latest_model.get("context") if same_model else None)     # `strata monitor` passes no context
+        return harness.render(h, harness.target(self.info["url"], key, model, context, vision=vision))
 
     def _copy(self) -> None:
         out = self._rendered()
